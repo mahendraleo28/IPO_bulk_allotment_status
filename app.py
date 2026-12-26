@@ -1,9 +1,10 @@
 import csv
 import io
 import json
-import time
 import os
 import tempfile
+import threading
+from queue import Queue, Empty
 from pathlib import Path
 
 from flask import Flask, Response, render_template, request
@@ -171,40 +172,57 @@ def stream():
     def events():
         try:
             pans = parse_pan_list(str(PAN_FILE))
-            yield f"data: {json.dumps({'type': 'start', 'total': len(pans), 'ipo_id': ipo_id, 'pans': [mask_pan(pan) for pan in pans]})}\n\n"
+            event_queue = Queue()
 
-            client = LinkIntimeClient()
-            for index, pan in enumerate(pans):
-                yield f"data: {json.dumps({'type': 'checking', 'index': index, 'pan': mask_pan(pan)})}\n\n"
+            def process_pans():
                 try:
-                    status = client.fetch_allotment_status(ipo_id, pan)
-                    if is_no_allotment_record(status.message):
-                        yield f"data: {json.dumps({'type': 'skip', 'index': index})}\n\n"
-                        time.sleep(1)
-                        continue
-                    payload = {
-                        "type": "result",
-                        "index": index,
-                        "pan": mask_pan(pan),
-                        "is_allotted": status.is_allotted,
-                        "units_allotted": status.units_allotted,
-                        "applicant_name": mask_name(status.applicant_name),
-                        "message": status.message,
-                    }
-                except RegistrarClientError as error:
-                    payload = {
-                        "type": "result",
-                        "index": index,
-                        "pan": mask_pan(pan),
-                        "is_allotted": False,
-                        "units_allotted": 0,
-                        "applicant_name": "",
-                        "message": f"Error: {error}",
-                    }
-                yield f"data: {json.dumps(payload)}\n\n"
-                time.sleep(1)
+                    event_queue.put({"type": "start", "total": len(pans), "ipo_id": ipo_id, "pans": [mask_pan(pan) for pan in pans]})
+                    client = LinkIntimeClient()
 
-            yield f"data: {json.dumps({'type': 'done'})}\n\n"
+                    for index, pan in enumerate(pans):
+                        event_queue.put({"type": "checking", "index": index, "pan": mask_pan(pan)})
+                        try:
+                            status = client.fetch_allotment_status(ipo_id, pan)
+                            if is_no_allotment_record(status.message):
+                                event_queue.put({"type": "skip", "index": index})
+                                continue
+                            event_queue.put({
+                                "type": "result",
+                                "index": index,
+                                "pan": mask_pan(pan),
+                                "is_allotted": status.is_allotted,
+                                "units_allotted": status.units_allotted,
+                                "applicant_name": mask_name(status.applicant_name),
+                                "message": status.message,
+                            })
+                        except RegistrarClientError as error:
+                            event_queue.put({
+                                "type": "result",
+                                "index": index,
+                                "pan": mask_pan(pan),
+                                "is_allotted": False,
+                                "units_allotted": 0,
+                                "applicant_name": "",
+                                "message": f"Error: {error}",
+                            })
+
+                    event_queue.put({"type": "done"})
+                except Exception as error:
+                    event_queue.put({"type": "error", "message": str(error)})
+
+            worker = threading.Thread(target=process_pans, daemon=True)
+            worker.start()
+
+            while True:
+                try:
+                    payload = event_queue.get(timeout=5)
+                except Empty:
+                    yield ": keep-alive\n\n"
+                    continue
+
+                yield f"data: {json.dumps(payload)}\n\n"
+                if payload["type"] in ("done", "error"):
+                    break
         except Exception as error:
             yield f"data: {json.dumps({'type': 'error', 'message': str(error)})}\n\n"
 
