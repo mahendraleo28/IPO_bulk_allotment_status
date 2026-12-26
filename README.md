@@ -19,6 +19,8 @@ This application requires a Python server because it streams live SSE results an
 
 Render can import `render.yaml` directly.
 
+The dashboard is protected with HTTP Basic Auth. Set `APP_USERNAME` and `APP_PASSWORD` in Render's environment settings before deployment. The local development defaults are `admin` / `magnifico`; change the environment variables for production.
+
 ## Data privacy
 
 `pans.csv` is ignored by Git. PAN and applicant values are masked in the interface and export flow.

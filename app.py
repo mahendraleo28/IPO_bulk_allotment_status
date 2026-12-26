@@ -7,6 +7,7 @@ import tempfile
 from pathlib import Path
 
 from flask import Flask, Response, render_template, request
+from werkzeug.security import check_password_hash, generate_password_hash
 from dataclasses import replace
 
 from core.registrar_client import AllotmentStatus, LinkIntimeClient, RegistrarClientError
@@ -16,6 +17,35 @@ app = Flask(__name__)
 PROJECT_ROOT = Path(__file__).resolve().parent
 PAN_FILE = PROJECT_ROOT / "pans.csv"
 NO_ALLOTMENT_MESSAGE = "No allotment record found."
+
+APP_USERNAME = os.getenv("APP_USERNAME", "admin")
+APP_PASSWORD = os.getenv("APP_PASSWORD", "magnifico")
+APP_PASSWORD_HASH = generate_password_hash(APP_PASSWORD)
+
+if not PAN_FILE.exists():
+    PAN_FILE.write_text("PAN\n", encoding="utf-8")
+
+
+@app.before_request
+def require_basic_auth():
+    authorization = request.headers.get("Authorization", "")
+    if authorization.startswith("Basic "):
+        import base64
+        import binascii
+
+        try:
+            encoded = authorization.split(" ", 1)[1]
+            username, password = base64.b64decode(encoded).decode("utf-8").split(":", 1)
+            if username == APP_USERNAME and check_password_hash(APP_PASSWORD_HASH, password):
+                return None
+        except (ValueError, UnicodeDecodeError, binascii.Error):
+            pass
+
+    return Response(
+        "Authentication required.",
+        status=401,
+        headers={"WWW-Authenticate": 'Basic realm="MAGNIFICO", charset="UTF-8"'},
+    )
 
 
 def write_pan_file(pans):
