@@ -1,0 +1,25 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*.pyo
+
+# Flask
+instance/
+.webassets-cache/
+
+# Editors and OS
+.vscode/
+.idea/
+.jarvis_backup/
+.DS_Store
+Thumbs.db
+
+# Runtime and exports
+*.log
+*.tmp
+*.csv
+
+# Deployment secrets
+.env
+.env.*

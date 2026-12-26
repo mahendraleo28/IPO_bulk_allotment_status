@@ -1,0 +1,207 @@
+import csv
+import io
+import json
+import time
+import os
+import tempfile
+from pathlib import Path
+
+from flask import Flask, Response, render_template, request
+from dataclasses import replace
+
+from core.registrar_client import AllotmentStatus, LinkIntimeClient, RegistrarClientError
+from utils.file_parser import FileParsingError, parse_pan_list
+
+app = Flask(__name__)
+PROJECT_ROOT = Path(__file__).resolve().parent
+PAN_FILE = PROJECT_ROOT / "pans.csv"
+NO_ALLOTMENT_MESSAGE = "No allotment record found."
+
+
+def write_pan_file(pans):
+    unique_pans = []
+    for pan in pans:
+        normalized = str(pan).strip().upper()
+        if normalized and normalized not in unique_pans:
+            unique_pans.append(normalized)
+    with PAN_FILE.open("w", newline="", encoding="utf-8") as pan_file:
+        writer = csv.writer(pan_file)
+        writer.writerow(["PAN"])
+        writer.writerows([[pan] for pan in unique_pans])
+    return unique_pans
+
+
+def is_no_allotment_record(message: str) -> bool:
+    return message.strip() == NO_ALLOTMENT_MESSAGE
+
+
+def mask_pan(pan: str) -> str:
+    pan = pan.strip().upper()
+    if len(pan) <= 4:
+        return pan
+    return f"{pan[:2]}{'*' * (len(pan) - 4)}{pan[-2:]}"
+
+
+def load_ipo_list():
+    try:
+        return LinkIntimeClient().fetch_ipo_list()
+    except Exception:
+        return []
+
+
+def mask_name(name: str) -> str:
+    name = name.strip()
+    if not name:
+        return ""
+    if len(name) <= 6:
+        return name
+    return f"{name[:3]}{'*' * (len(name) - 6)}{name[-3:]}"
+
+
+@app.route("/")
+def index():
+    try:
+        ipo_list = LinkIntimeClient().fetch_ipo_list()
+        return render_template("index.html", results=None, ipo_list=ipo_list)
+    except Exception:
+        return render_template("index.html", results=None, ipo_list=[], error="Unable to load the IPO list.")
+
+
+@app.route("/pan-management", methods=["POST"])
+def pan_management():
+    action = request.form.get("action", "")
+    try:
+        pans = parse_pan_list(str(PAN_FILE))
+        if action == "add":
+            pan = request.form.get("pan", "").strip().upper()
+            if len(pan) != 10:
+                return Response("PAN must contain exactly 10 characters.", status=400)
+            pans = write_pan_file([*pans, pan])
+        elif action == "remove":
+            remove_pan = request.form.get("pan", "").strip().upper()
+            pans = write_pan_file([pan for pan in pans if pan != remove_pan])
+        elif action == "upload":
+            uploaded = request.files.get("pan_file")
+            if not uploaded or not uploaded.filename:
+                return Response("Choose a PAN CSV or Excel file.", status=400)
+            suffix = "." + uploaded.filename.rsplit(".", 1)[-1].lower()
+            with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as temporary_file:
+                temporary_file.write(uploaded.read())
+                temporary_path = temporary_file.name
+            try:
+                pans = write_pan_file(parse_pan_list(temporary_path))
+            finally:
+                os.unlink(temporary_path)
+        return Response(json.dumps({"pans": pans}), mimetype="application/json")
+    except Exception as error:
+        return Response(str(error), status=400)
+
+
+@app.route("/check", methods=["POST"])
+def check():
+    ipo_id = request.form.get("ipo_id", "").strip()
+
+    if not ipo_id:
+        return render_template("index.html", results=None, ipo_list=load_ipo_list(), error="Select an IPO.")
+
+    try:
+        pans = parse_pan_list(str(PAN_FILE))
+        client = LinkIntimeClient()
+        results = []
+
+        for pan in pans:
+            try:
+                results.append(client.fetch_allotment_status(ipo_id, pan))
+            except RegistrarClientError as error:
+                results.append(AllotmentStatus(
+                    pan=pan,
+                    is_allotted=False,
+                    units_allotted=0,
+                    message=f"Error: {error}",
+                ))
+
+        visible_results = [result for result in results if not is_no_allotment_record(result.message)]
+        masked_results = [
+            replace(result, pan=mask_pan(result.pan), applicant_name=mask_name(result.applicant_name))
+            for result in visible_results
+        ]
+        return render_template("index.html", results=masked_results, ipo_id=ipo_id, ipo_list=load_ipo_list())
+    except FileParsingError as error:
+        return render_template("index.html", results=None, ipo_list=load_ipo_list(), error=str(error))
+    except Exception as error:
+        return render_template("index.html", results=None, ipo_list=load_ipo_list(), error=f"Unexpected error: {error}")
+
+
+@app.route("/stream")
+def stream():
+    ipo_id = request.args.get("ipo_id", "").strip()
+    if not ipo_id:
+        return Response("", status=400)
+
+    def events():
+        try:
+            pans = parse_pan_list(str(PAN_FILE))
+            yield f"data: {json.dumps({'type': 'start', 'total': len(pans), 'ipo_id': ipo_id, 'pans': [mask_pan(pan) for pan in pans]})}\n\n"
+
+            client = LinkIntimeClient()
+            for index, pan in enumerate(pans):
+                yield f"data: {json.dumps({'type': 'checking', 'index': index, 'pan': mask_pan(pan)})}\n\n"
+                try:
+                    status = client.fetch_allotment_status(ipo_id, pan)
+                    if is_no_allotment_record(status.message):
+                        yield f"data: {json.dumps({'type': 'skip', 'index': index})}\n\n"
+                        time.sleep(1)
+                        continue
+                    payload = {
+                        "type": "result",
+                        "index": index,
+                        "pan": mask_pan(pan),
+                        "is_allotted": status.is_allotted,
+                        "units_allotted": status.units_allotted,
+                        "applicant_name": mask_name(status.applicant_name),
+                        "message": status.message,
+                    }
+                except RegistrarClientError as error:
+                    payload = {
+                        "type": "result",
+                        "index": index,
+                        "pan": mask_pan(pan),
+                        "is_allotted": False,
+                        "units_allotted": 0,
+                        "applicant_name": "",
+                        "message": f"Error: {error}",
+                    }
+                yield f"data: {json.dumps(payload)}\n\n"
+                time.sleep(1)
+
+            yield f"data: {json.dumps({'type': 'done'})}\n\n"
+        except Exception as error:
+            yield f"data: {json.dumps({'type': 'error', 'message': str(error)})}\n\n"
+
+    return Response(events(), mimetype="text/event-stream", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no", "Content-Encoding": "identity"})
+
+
+@app.route("/export", methods=["POST"])
+def export():
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(["PAN", "Applicant Name", "Status", "Units Allotted", "Message"])
+
+    for row in request.get_json(silent=True).get("results", []):
+        writer.writerow([
+            row.get("pan", ""),
+            mask_name(row.get("applicant_name", "")),
+            "Allotted" if row.get("is_allotted") else "Not Allotted",
+            row.get("units_allotted", 0),
+            row.get("message", ""),
+        ])
+
+    return Response(
+        output.getvalue(),
+        mimetype="text/csv",
+        headers={"Content-Disposition": "attachment; filename=ipo-allotment-results.csv"},
+    )
+
+
+if __name__ == "__main__":
+    app.run(host="127.0.0.1", port=5000, debug=True)

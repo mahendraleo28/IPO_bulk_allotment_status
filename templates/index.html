@@ -1,0 +1,582 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MAGNIFICO — Initial Public Offering Equity Allocation Scanner</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Orbitron:wght@600;700&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --hud-cyan: #f6c94c;
+      --hud-cyan-soft: rgba(246, 201, 76, .14);
+      --hud-blue: #ef3d43;
+      --hud-bg: #08090d;
+      --hud-panel: rgba(18, 20, 25, .96);
+      --hud-line: rgba(246, 201, 76, .28);
+    }
+    body { background: var(--hud-bg) !important; color: #d8edf3 !important; font-family: "Rajdhani", sans-serif !important; }
+    body::before { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: -1; background-image: linear-gradient(rgba(246,201,76,.035) 1px, transparent 1px), linear-gradient(90deg, rgba(239,61,67,.018) 1px, transparent 1px); background-size: 28px 28px; mask-image: linear-gradient(to bottom, black, transparent); }
+    body::after { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 20; background: repeating-linear-gradient(to bottom, transparent 0, transparent 3px, rgba(246,201,76,.012) 4px); }
+    header { height: 82px !important; background: rgba(5,8,17,.94) !important; border-bottom: 1px solid var(--hud-line) !important; box-shadow: 0 8px 30px rgba(0,229,255,.05); }
+    .brand h1 { color: #ecfeff; font-family: "Orbitron", sans-serif !important; letter-spacing: .02em; }
+    .brand span { color: var(--hud-cyan) !important; text-transform: uppercase; letter-spacing: .12em; }
+    .toolbar h2 { color: #ecfeff; font-family: "Orbitron", sans-serif !important; }
+    .toolbar p { color: #7ea6b2 !important; font-family: "JetBrains Mono", monospace; }
+    .check-form, .report, .summary, .completion-modal { background: var(--hud-panel) !important; border: 1px solid var(--hud-line) !important; border-radius: 0 !important; clip-path: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px); box-shadow: inset 0 0 24px rgba(0,229,255,.025), 0 12px 40px rgba(0,0,0,.22); }
+    label { color: #76b2bf !important; text-transform: uppercase; letter-spacing: .08em; }
+    input[type="text"], select { background: #07111d !important; border: 1px solid var(--hud-line) !important; color: #dcfaff !important; border-radius: 0 !important; }
+    button { background: transparent !important; border: 1px solid var(--hud-cyan) !important; color: var(--hud-cyan) !important; border-radius: 0 !important; font-family: "Rajdhani", sans-serif; text-transform: uppercase; letter-spacing: .06em; box-shadow: inset 0 0 14px rgba(0,229,255,.06); }
+    button:hover { background: var(--hud-cyan-soft) !important; box-shadow: 0 0 18px rgba(0,229,255,.16); }
+    button.secondary { background: transparent !important; color: #9dc7cf !important; border-color: var(--hud-line) !important; }
+    .filter.active { background: var(--hud-cyan-soft) !important; color: #dbfbff !important; border-color: var(--hud-cyan) !important; box-shadow: 0 0 14px rgba(0,229,255,.12); }
+    .report { overflow-x: hidden; }
+    .report-head { background: rgba(5,12,22,.78); border-bottom-color: var(--hud-line) !important; }
+    .metric { border-right-color: var(--hud-line) !important; }
+    .metric span { color: #76a0aa; text-transform: uppercase; letter-spacing: .08em; }
+    .metric strong { color: #ecfeff; font-family: "Orbitron", sans-serif; }
+    th { color: #69abb8; border-bottom-color: var(--hud-line) !important; font-family: "Orbitron", sans-serif; }
+    td { color: #cfeaf0; border-bottom-color: rgba(0,229,255,.08) !important; font-family: "JetBrains Mono", monospace; }
+    .pan { color: #b9f5ff; }
+    .pending-row { background: rgba(0,229,255,.025) !important; }
+    .checking-row { background: rgba(246,201,76,.10) !important; box-shadow: inset 4px 0 0 #f6c94c; }
+    .live-row.status-allotted { background: rgba(16,185,129,.12) !important; box-shadow: inset 4px 0 0 #10b981; }
+    .live-row.status-not { background: rgba(239,68,68,.12) !important; box-shadow: inset 4px 0 0 #ef4444; }
+    .badge { border-radius: 2px; font-family: "Orbitron", sans-serif; letter-spacing: .04em; }
+    .allotted { background: rgba(16,185,129,.16) !important; color: #7cf2c3 !important; border: 1px solid rgba(16,185,129,.45); box-shadow: 0 0 14px rgba(16,185,129,.10); }
+    .not-allotted { background: rgba(239,68,68,.14) !important; color: #ff9e99 !important; border: 1px solid rgba(239,68,68,.42); box-shadow: 0 0 14px rgba(239,68,68,.10); }
+    .amber-soft { background: rgba(246,201,76,.14) !important; color: #ffe39a !important; border: 1px solid rgba(246,201,76,.50); animation: arc-pulse 1s ease-in-out infinite; }
+    .completion-modal { background: var(--hud-panel) !important; }
+    .completion-ipo, .completion-caption, .completion-more { color: #81adb7; }
+    .completion-total { color: #7cf2c3; font-family: "Orbitron", sans-serif; }
+    .completion-list { background: #07111d; border-color: var(--hud-line); }
+    .completion-list-row { border-bottom-color: var(--hud-line); }
+    .completion-mark { background: rgba(16,185,129,.12); color: #7cf2c3; box-shadow: 0 0 24px rgba(16,185,129,.18); }
+    .arc-spinner { width: 22px; height: 22px; display: inline-block; border-radius: 50%; border: 2px solid rgba(0,229,255,.18); border-top-color: var(--hud-cyan); box-shadow: 0 0 14px rgba(0,229,255,.25); animation: arc-spin .8s linear infinite; }
+    @keyframes arc-spin { to { transform: rotate(360deg); } }
+    @keyframes arc-pulse { 50% { box-shadow: 0 0 18px rgba(246,201,76,.38); } }
+    :root {
+      --ink: #1b2824;
+      --muted: #68766f;
+      --line: #dce4df;
+      --paper: #f6f8f5;
+      --green: #1f6a50;
+      --green-soft: #e8f3ec;
+      --red: #b44c43;
+      --red-soft: #f7ece9;
+      --amber: #a26920;
+      --amber-soft: #f7f0df;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--paper); color: var(--ink); font-family: "Manrope", sans-serif; }
+    .shell { min-height: 100vh; }
+    header { height: 72px; border-bottom: 1px solid var(--line); background: rgba(246,248,245,.96); display: flex; align-items: center; }
+    .header-inner, main { width: min(1180px, calc(100% - 40px)); margin: 0 auto; }
+    .brand { display: flex; align-items: baseline; gap: 12px; }
+    .brand h1 { margin: 0; font-family: "Newsreader", serif; font-size: 28px; }
+    .brand span { color: var(--muted); font-size: 13px; }
+    main { padding: 34px 0 48px; }
+    .toolbar { display: grid; grid-template-columns: 1fr auto; gap: 24px; align-items: end; margin-bottom: 22px; }
+    .toolbar h2 { margin: 0 0 6px; font-family: "Newsreader", serif; font-size: 34px; }
+    .toolbar p { margin: 0; color: var(--muted); }
+    .check-form { display: grid; grid-template-columns: 150px auto; gap: 10px; background: white; border: 1px solid var(--line); padding: 12px; border-radius: 8px; }
+    label { display: grid; gap: 6px; color: var(--muted); font-size: 12px; font-weight: 700; }
+    input[type="text"], select { width: 100%; height: 42px; border: 1px solid var(--line); border-radius: 6px; padding: 0 12px; color: var(--ink); font: 600 14px "Manrope", sans-serif; background: white; }
+    input[type="file"] { width: 100%; height: 42px; border: 1px solid var(--line); border-radius: 6px; padding: 7px; font-size: 12px; background: white; }
+    button { height: 42px; border: 0; border-radius: 6px; padding: 0 16px; background: var(--green); color: white; font: 700 13px "Manrope", sans-serif; cursor: pointer; }
+    button.secondary { background: white; color: var(--ink); border: 1px solid var(--line); }
+    .form-field { align-self: end; }
+    .error { border-left: 4px solid var(--red); background: var(--red-soft); padding: 12px 14px; margin-bottom: 16px; font-size: 13px; }
+    .summary { display: grid; grid-template-columns: repeat(4, 1fr); border: 1px solid var(--line); background: white; margin-bottom: 18px; }
+    [hidden] { display: none !important; }
+    .metric { padding: 18px 20px; border-right: 1px solid var(--line); }
+    .metric:last-child { border-right: 0; }
+    .metric span { display: block; color: var(--muted); font-size: 12px; margin-bottom: 5px; }
+    .metric strong { font-family: "Newsreader", serif; font-size: 26px; }
+    .report { background: white; border: 1px solid var(--line); }
+    .report-head { min-height: 58px; display: flex; align-items: center; justify-content: space-between; padding: 10px 14px 10px 18px; border-bottom: 1px solid var(--line); }
+    .filters { display: flex; gap: 6px; }
+    .filter { height: 34px; background: transparent; color: var(--muted); border: 1px solid transparent; }
+    .filter.active { background: var(--ink); color: white; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; table-layout: fixed; border-collapse: collapse; }
+    th { height: 42px; text-align: left; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .08em; border-bottom: 1px solid var(--line); padding: 0 18px; }
+    td { height: 58px; min-height: 58px; border-bottom: 1px solid #edf1ee; padding: 0 18px; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .report table th:nth-child(1), .report table td:nth-child(1) { width: 18%; }
+    .report table th:nth-child(2), .report table td:nth-child(2) { width: 22%; }
+    .report table th:nth-child(3), .report table td:nth-child(3) { width: 16%; }
+    .report table th:nth-child(4), .report table td:nth-child(4) { width: 10%; }
+    .report table th:nth-child(5), .report table td:nth-child(5) { width: 34%; }
+    tbody tr:last-child td { border-bottom: 0; }
+    .pan { font-weight: 700; letter-spacing: .04em; }
+    .badge { display: inline-flex; align-items: center; height: 26px; border-radius: 4px; padding: 0 9px; font-size: 11px; font-weight: 700; }
+    .allotted { background: var(--green-soft); color: var(--green); }
+    .not-allotted { background: var(--red-soft); color: var(--red); }
+    .error-status { background: var(--amber-soft); color: var(--amber); }
+    .amber-soft { background: var(--amber-soft); color: var(--amber); }
+    .live-row { min-height: 58px; transition: background-color .25s ease, opacity .25s ease; will-change: transform, opacity; }
+    .checking-row { background: #fbf7ed; }
+    .pending-row { background: white; }
+    .checking-row td { animation: checking-pulse-cell 1.2s ease-in-out infinite; }
+    .live-row.status-allotted { background: var(--green-soft); box-shadow: inset 4px 0 0 var(--green); }
+    .live-row.status-not { background: var(--red-soft); box-shadow: inset 4px 0 0 var(--red); }
+    .status-changing { animation: status-change .28s ease-out; }
+    @keyframes checking-pulse-cell { 0%, 100% { opacity: .72; } 50% { opacity: 1; } }
+    @keyframes status-change { 0% { opacity: 0; transform: scale(.96); } 100% { opacity: 1; transform: scale(1); } }
+    .empty { padding: 54px 20px; text-align: center; color: var(--muted); }
+    .completion-backdrop { position: fixed; inset: 0; z-index: 1000; display: none; place-items: center; padding: 20px; background: rgba(8, 9, 13, .82); backdrop-filter: blur(10px); opacity: 0; transition: opacity .28s ease; }
+    .completion-backdrop.open { display: grid; opacity: 1; }
+    .completion-modal { width: min(560px, 100%); max-height: calc(100vh - 40px); overflow: hidden; border-radius: 8px; background: linear-gradient(145deg, rgba(28,30,35,.98), rgba(10,11,14,.98)); border: 1px solid rgba(246,201,76,.58); box-shadow: 0 0 0 1px rgba(239,61,67,.12), 0 28px 90px rgba(0,0,0,.58), 0 0 36px rgba(246,201,76,.10); clip-path: polygon(18px 0, 100% 0, 100% calc(100% - 18px), calc(100% - 18px) 100%, 0 100%, 0 18px); transform: translateY(18px) scale(.98); opacity: 0; transition: transform .32s cubic-bezier(.22,1,.36,1), opacity .28s ease; }
+    .completion-backdrop.open .completion-modal { transform: translateY(0) scale(1); opacity: 1; }
+    .completion-hero { position: relative; text-align: center; padding: 30px 24px 22px; border-bottom: 1px solid rgba(246,201,76,.18); background: radial-gradient(circle at 50% 0, rgba(246,201,76,.12), transparent 58%); }
+    .completion-mark { width: 64px; height: 64px; margin: 0 auto 16px; display: grid; place-items: center; border-radius: 50%; background: radial-gradient(circle, #dfffe9 0 21%, #10b981 23% 33%, rgba(16,185,129,.14) 34% 55%, transparent 56%); color: #062817; border: 1px solid #6ff2b8; box-shadow: 0 0 22px rgba(16,185,129,.38), inset 0 0 16px rgba(16,185,129,.22); font-size: 24px; }
+    .completion-hero h3 { margin: 0 0 6px; font-family: "Orbitron", sans-serif; font-size: 26px; color: #fff4bd; text-transform: uppercase; letter-spacing: .04em; }
+    .completion-ipo { margin: 0; color: #cfb766; font-family: "JetBrains Mono", monospace; font-size: 12px; }
+    .completion-total { margin: 18px 0 4px; font-family: "Orbitron", sans-serif; font-size: 56px; line-height: 1; color: #f8d36a; text-shadow: 0 0 22px rgba(246,201,76,.28); }
+    .completion-caption { margin: 8px 0 0; color: #9e9b91; font-family: "Rajdhani", sans-serif; text-transform: uppercase; letter-spacing: .08em; font-size: 12px; }
+    .completion-list { margin: 18px 20px; border: 1px solid rgba(246,201,76,.18); background: rgba(5,6,8,.58); }
+    .completion-list-row { min-height: 48px; display: grid; grid-template-columns: 28px 1fr auto; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid rgba(246,201,76,.12); font-family: "JetBrains Mono", monospace; font-size: 12px; color: #dddcd7; }
+    .completion-list-row:last-child { border-bottom: 0; }
+    .completion-check { color: #10b981; text-shadow: 0 0 10px rgba(16,185,129,.45); font-weight: 700; }
+    .completion-more { color: var(--muted); text-align: center; padding: 12px; font-size: 12px; }
+    .completion-actions { padding: 0 20px 20px; }
+    .completion-actions button { width: 100%; border-color: #ef3d43 !important; color: #ffb0a8 !important; background: rgba(239,61,67,.08) !important; box-shadow: inset 0 0 18px rgba(239,61,67,.08), 0 0 18px rgba(239,61,67,.08); }
+    @media (prefers-reduced-motion: reduce) {
+      .completion-backdrop, .completion-modal { transition: none; }
+      .live-row, .live-row td, .status-changing { animation: none !important; transition: none !important; }
+    }
+    .roster-panel { margin-bottom: 18px; padding: 14px; background: var(--hud-panel); border: 1px solid var(--hud-line); display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: end; }
+    .roster-actions { display: flex; gap: 8px; }
+    .roster-panel input[type="text"] { width: 210px; }
+    .roster-panel input[type="file"] { width: 220px; height: 42px; border: 1px solid var(--hud-line); background: #07111d; color: #9dc7cf; }
+    @media (max-width: 900px) {
+      .roster-panel { grid-template-columns: 1fr; }
+      .roster-actions { flex-wrap: wrap; }
+      .toolbar { grid-template-columns: 1fr; }
+      .check-form { grid-template-columns: 1fr; }
+      .summary { grid-template-columns: repeat(2, 1fr); }
+      .metric:nth-child(2) { border-right: 0; }
+      .metric:nth-child(-n+2) { border-bottom: 1px solid var(--line); }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header>
+      <div class="header-inner brand"><h1>MAGNIFICO</h1><span>Initial Public Offering Equity Allocation Scanner</span></div>
+    </header>
+    <main>
+      <div class="toolbar">
+        <div><h2>Allocation Protocol</h2><p>{% if ipo_id %}Target Protocol Armed{% else %}Built by Mahendra | MAGNIFICO Scanner{% endif %}</p></div>
+        <form class="check-form" id="check-form" action="/check" method="post">
+          <label>Select Target Protocol (IPO)<select name="ipo_id" required><option value="">Choose target</option>{% for ipo in ipo_list %}<option value="{{ ipo.id }}" {% if ipo_id == ipo.id %}selected{% endif %}>{{ ipo.name }}</option>{% endfor %}</select></label>
+          <div class="form-field"><button type="submit">Initiate Scan</button></div>
+        </form>
+      </div>
+
+      <section class="roster-panel">
+        <label>Operative Register<input type="text" id="quick-pan" maxlength="10" placeholder="ENTER IDENT CODE"></label>
+        <div class="roster-actions">
+          <button type="button" id="add-pan">Add Operative</button>
+          <button type="button" id="remove-pan">Remove Operative</button>
+          <input type="file" id="pan-upload" accept=".csv,.xls,.xlsx">
+          <button type="button" id="upload-pans">Upload Registry</button>
+        </div>
+      </section>
+
+      {% if error %}<div class="error">{{ error }}</div>{% endif %}
+
+      {% if results is not none %}
+        {% set allotted_count = results | selectattr('is_allotted') | list | length %}
+        {% set error_count = results | selectattr('message', 'in', '') | list | length %}
+        <section class="summary">
+          <div class="metric"><span>Total Operatives</span><strong>{{ results | length }}</strong></div>
+          <div class="metric"><span>Authorized</span><strong>{{ allotted_count }}</strong></div>
+          <div class="metric"><span>Declined</span><strong>{{ results | length - allotted_count }}</strong></div>
+          <div class="metric"><span>Total Units Allocated</span><strong>{{ results | sum(attribute='units_allotted') }}</strong></div>
+        </section>
+
+        <section class="report">
+          <div class="report-head">
+            <div class="filters">
+              <button class="filter active" type="button" data-filter="all">All Signatures</button>
+              <button class="filter" type="button" data-filter="allotted">Authorized</button>
+              <button class="filter" type="button" data-filter="not">Declined</button>
+            </div>
+            <button class="secondary" type="button" id="download">Download Telemetry Report</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>IDENT CODE</th><th>OPERATIVE</th><th>PROTOCOL STATUS</th><th>ALLOCATED UNITS</th><th>TELEMETRY LOG</th></tr></thead>
+              <tbody id="results-body">
+              {% for result in results %}
+                <tr data-status="{{ 'allotted' if result.is_allotted else 'not' }}">
+                  <td class="pan">{{ result.pan }}</td>
+                  <td>{{ result.applicant_name or '-' }}</td>
+                  <td><span class="badge {{ 'allotted' if result.is_allotted else ('error-status' if result.message.startswith('Error') else 'not-allotted') }}">{{ 'AUTHORIZED' if result.is_allotted else ('ERROR' if result.message.startswith('Error') else 'DECLINED') }}</span></td>
+                  <td>{{ result.units_allotted }}</td>
+                  <td>{{ result.message }}</td>
+                </tr>
+              {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      {% else %}
+        <section class="summary" id="live-summary" hidden>
+          <div class="metric"><span>Total Operatives</span><strong id="live-total">0</strong></div>
+          <div class="metric"><span>Authorized</span><strong id="live-authorized">0</strong></div>
+          <div class="metric"><span>Declined</span><strong id="live-declined">0</strong></div>
+          <div class="metric"><span>Total Units Allocated</span><strong id="live-units">0</strong></div>
+        </section>
+        <section class="report" id="live-report" hidden>
+          <div class="report-head">
+            <div class="filters">
+              <button class="filter active" type="button" data-live-filter="all">All Signatures</button>
+              <button class="filter" type="button" data-live-filter="allotted">Authorized</button>
+              <button class="filter" type="button" data-live-filter="not">Declined</button>
+            </div>
+            <button class="secondary" type="button" id="live-download">Download Telemetry Report</button>
+          </div>
+          <div class="table-wrap">
+            <table><thead><tr><th>IDENT CODE</th><th>OPERATIVE</th><th>PROTOCOL STATUS</th><th>ALLOCATED UNITS</th><th>TELEMETRY LOG</th></tr></thead><tbody id="live-results"></tbody></table>
+          </div>
+        </section>
+        <section class="report" id="initial-empty"><div class="empty">Select a target protocol to begin.</div></section>
+      {% endif %}
+    </main>
+  </div>
+
+  <div class="completion-backdrop" id="completion-backdrop" aria-hidden="true">
+    <section class="completion-modal" role="dialog" aria-modal="true" aria-labelledby="completion-title">
+      <div class="completion-hero">
+        <div class="completion-mark" aria-hidden="true">✓</div>
+        <h3 id="completion-title">Allocation Complete</h3>
+        <p class="completion-ipo" id="completion-ipo"></p>
+        <div class="completion-total" id="completion-total">0</div>
+        <p class="completion-caption"><span id="completion-count">0 authorized accounts</span> protocol complete</p>
+      </div>
+      <div class="completion-list" id="completion-list"></div>
+      <div class="completion-actions"><button type="button" id="completion-close">Protocol Complete</button></div>
+    </section>
+  </div>
+
+  <script>
+    const liveRows = new Map();
+    let liveProcessedCount = 0;
+    let liveTotalCount = 0;
+    let liveRenderFrame = 0;
+    let currentIpoName = '';
+
+    function showCompletionModal() {
+      const allottedRows = [...liveRows.values()].filter((row) => row.status === 'complete' && row.is_allotted === true);
+      const totalShares = allottedRows.reduce((sum, row) => sum + (Number(row.units_allotted) || 0), 0);
+
+      document.getElementById('completion-ipo').textContent = currentIpoName;
+      document.getElementById('completion-total').textContent = totalShares.toLocaleString();
+      document.getElementById('completion-count').textContent = `${allottedRows.length} authorized account${allottedRows.length === 1 ? '' : 's'} protocol complete`;
+
+      const preview = allottedRows.slice(0, 5);
+      document.getElementById('completion-list').innerHTML = preview.length
+        ? preview.map((row) => `
+            <div class="completion-list-row">
+              <span class="completion-check">✓</span>
+              <strong>${row.applicant_name || row.pan}</strong>
+              <span>${Number(row.units_allotted) || 0} shares</span>
+            </div>`).join('') + (allottedRows.length > preview.length ? `<div class="completion-more">+ ${allottedRows.length - preview.length} more account${allottedRows.length - preview.length === 1 ? '' : 's'}</div>` : '')
+        : '<div class="completion-more">No allotted accounts found</div>';
+
+      const backdrop = document.getElementById('completion-backdrop');
+      backdrop.setAttribute('aria-hidden', 'false');
+      backdrop.classList.add('open');
+      requestAnimationFrame(() => document.getElementById('completion-close').focus());
+    }
+
+    function closeCompletionModal() {
+      const backdrop = document.getElementById('completion-backdrop');
+      backdrop.classList.remove('open');
+      backdrop.setAttribute('aria-hidden', 'true');
+      document.querySelector('#check-form button[type="submit"]')?.focus();
+    }
+
+    document.getElementById('completion-close')?.addEventListener('click', closeCompletionModal);
+    document.getElementById('completion-backdrop')?.addEventListener('click', (event) => {
+      if (event.target.id === 'completion-backdrop') closeCompletionModal();
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') closeCompletionModal();
+    });
+
+    function liveBadge(row) {
+      if (row.status === 'pending') return '<span class="badge">STANDBY</span>';
+      if (row.status === 'checking') return '<span class="badge amber-soft"><span class="arc-spinner"></span> SCANNING...</span>';
+      if (row.is_allotted) return '<span class="badge allotted">AUTHORIZED</span>';
+      if (row.message?.startsWith('Error')) return '<span class="badge error-status">Error</span>';
+      return '<span class="badge not-allotted">DECLINED</span>';
+    }
+
+    function animateStatusArrival(rowElement, direction) {
+      if (rowElement.dataset.animated === 'true') return;
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        rowElement.dataset.animated = 'true';
+        return;
+      }
+
+      rowElement.dataset.animated = 'true';
+      const fromX = direction === 'left' ? -28 : 28;
+      rowElement.animate([
+        { transform: `translateX(${fromX}px)`, opacity: 0 },
+        { transform: 'translateX(0)', opacity: 1 }
+      ], { duration: 320, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+
+      rowElement.animate([
+        { backgroundColor: direction === 'left' ? '#d7efdf' : '#f3d5d1' },
+        { backgroundColor: direction === 'left' ? '#e8f3ec' : '#f7ece9' }
+      ], { duration: 800, easing: 'ease-out' });
+    }
+
+    function renderLiveRows() {
+      if (liveRenderFrame) return;
+      liveRenderFrame = requestAnimationFrame(() => {
+        liveRenderFrame = 0;
+        renderLiveRowsNow();
+      });
+    }
+
+    function renderLiveRowsNow() {
+      const sorted = [...liveRows.values()].sort((a, b) => {
+        if (a.status === 'checking' && b.status !== 'checking') return -1;
+        if (a.status !== 'checking' && b.status === 'checking') return 1;
+        if (a.status === 'complete' && b.status === 'complete' && a.is_allotted !== b.is_allotted) {
+          return a.is_allotted ? -1 : 1;
+        }
+        return a.index - b.index;
+      });
+
+      const tbody = document.getElementById('live-results');
+      if (!tbody) return;
+
+      const existing = [...tbody.querySelectorAll('tr')];
+      const firstPositions = new Map(existing.map((row) => [row.dataset.index, row.getBoundingClientRect()]));
+
+      [...tbody.querySelectorAll('tr')].forEach((row) => {
+        if (!liveRows.has(Number(row.dataset.index))) row.remove();
+      });
+
+      sorted.forEach((row, visualIndex) => {
+        let element = tbody.querySelector(`tr[data-index="${row.index}"]`);
+        if (!element) {
+          element = document.createElement('tr');
+          element.dataset.index = row.index;
+          element.className = 'live-row';
+          element.innerHTML = '<td class="pan"></td><td></td><td></td><td></td><td></td>';
+          tbody.insertBefore(element, tbody.children[visualIndex] || null);
+        }
+
+        const status = row.status === 'pending' ? 'pending' : row.status === 'checking' ? 'checking' : row.is_allotted ? 'allotted' : 'not';
+        const oldStatus = element.dataset.status;
+        element.dataset.status = status;
+        element.className = `live-row ${status === 'pending' ? 'pending-row' : status === 'checking' ? 'checking-row' : status === 'allotted' ? 'status-allotted' : 'status-not'}`;
+
+        element.children[0].textContent = row.pan;
+        element.children[1].textContent = row.applicant_name || '-';
+
+        const statusCell = element.children[2];
+        if (oldStatus !== status || status === 'checking') {
+          statusCell.innerHTML = liveBadge(row);
+          if (oldStatus !== status && status !== 'checking') {
+            animateStatusArrival(element, status === 'allotted' ? 'left' : 'right');
+            statusCell.classList.remove('status-changing');
+            void statusCell.offsetWidth;
+            statusCell.classList.add('status-changing');
+          }
+        }
+
+        element.children[3].textContent = row.units_allotted ?? '-';
+        element.children[4].textContent = row.message || 'Checking registrar...';
+
+        if (tbody.children[visualIndex] !== element) tbody.insertBefore(element, tbody.children[visualIndex] || null);
+      });
+
+      [...tbody.querySelectorAll('tr')].forEach((row) => {
+        const oldRect = firstPositions.get(row.dataset.index);
+        if (!oldRect) return;
+        const newRect = row.getBoundingClientRect();
+        const deltaY = oldRect.top - newRect.top;
+        if (deltaY) {
+          row.animate([{ transform: `translateY(${deltaY}px)` }, { transform: 'translateY(0)' }], { duration: 420, easing: 'cubic-bezier(.2,.8,.2,1)' });
+        }
+      });
+    }
+
+    document.getElementById('check-form')?.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const ipoId = event.currentTarget.elements.ipo_id.value.trim();
+      if (!ipoId) return;
+      const selectedIpo = event.currentTarget.elements.ipo_id.selectedOptions[0];
+      currentIpoName = selectedIpo ? selectedIpo.textContent.trim() : '';
+
+      const submitButton = event.currentTarget.querySelector('button[type="submit"]');
+      submitButton.disabled = true;
+submitButton.textContent = 'Scanning Protocol';
+
+      liveRows.clear();
+      liveProcessedCount = 0;
+      liveTotalCount = 0;
+      document.getElementById('initial-empty')?.setAttribute('hidden', '');
+      const liveReport = document.getElementById('live-report');
+      if (liveReport) liveReport.hidden = false;
+      const liveSummary = document.getElementById('live-summary');
+      if (liveSummary) liveSummary.hidden = false;
+
+      const source = new EventSource(`/stream?ipo_id=${encodeURIComponent(ipoId)}`);
+      source.onmessage = (event) => {
+        const payload = JSON.parse(event.data);
+        if (payload.type === 'start') {
+          liveTotalCount = payload.total;
+          liveRows.clear();
+          payload.pans.forEach((pan, index) => {
+            liveRows.set(index, { index, pan, status: 'pending', applicant_name: '-', units_allotted: '-', message: 'Waiting to check...' });
+          });
+          updateLiveSummary();
+          renderLiveRows();
+          const subtitle = document.querySelector('.toolbar p');
+          if (subtitle) subtitle.textContent = `Arc Reactor Sync — 0 of ${payload.total} targets scanned`;
+        } else if (payload.type === 'checking') {
+          liveRows.forEach((row) => {
+            if (row.status === 'checking') {
+              row.status = 'pending';
+              row.units_allotted = '-';
+              row.message = 'Waiting to check...';
+            }
+          });
+          liveRows.set(payload.index, { ...payload, status: 'checking', units_allotted: '-', message: 'Checking registrar...' });
+          liveRows.delete(-1);
+          renderLiveRows();
+        } else if (payload.type === 'skip') {
+          liveRows.delete(payload.index);
+          liveProcessedCount += 1;
+          renderLiveRows();
+          const subtitle = document.querySelector('.toolbar p');
+          if (subtitle) subtitle.textContent = `Arc Reactor Sync — ${liveProcessedCount} of ${liveTotalCount} targets scanned`;
+        } else if (payload.type === 'result') {
+          liveRows.set(payload.index, { ...payload, status: 'complete' });
+          updateLiveSummary();
+          renderLiveRows();
+          liveProcessedCount += 1;
+          const completeCount = liveProcessedCount;
+          const total = liveTotalCount;
+          const subtitle = document.querySelector('.toolbar p');
+          if (subtitle) subtitle.textContent = `Arc Reactor Sync — ${completeCount} of ${total} targets scanned`;
+        } else if (payload.type === 'done') {
+          source.close();
+          showCompletionModal();
+          submitButton.disabled = false;
+          submitButton.textContent = 'Initiate Scan';
+          const subtitle = document.querySelector('.toolbar p');
+          if (subtitle) subtitle.textContent = `Protocol scan complete — telemetry locked`;
+        } else if (payload.type === 'error') {
+          source.close();
+          submitButton.disabled = false;
+          submitButton.textContent = 'Initiate Scan';
+          alert(payload.message);
+        }
+      };
+    });
+
+    async function managePans(action, fields) {
+      const form = new FormData();
+      form.set('action', action);
+      Object.entries(fields).forEach(([key, value]) => form.set(key, value));
+      const response = await fetch('/pan-management', { method: 'POST', body: form });
+      if (!response.ok) throw new Error(await response.text());
+      return response.json();
+    }
+
+    document.getElementById('add-pan')?.addEventListener('click', async () => {
+      const panInput = document.getElementById('quick-pan');
+      try { await managePans('add', { pan: panInput.value }); panInput.value = ''; }
+      catch (error) { alert(error.message); }
+    });
+
+    document.getElementById('remove-pan')?.addEventListener('click', async () => {
+      const panInput = document.getElementById('quick-pan');
+      try { await managePans('remove', { pan: panInput.value }); panInput.value = ''; }
+      catch (error) { alert(error.message); }
+    });
+
+    document.getElementById('upload-pans')?.addEventListener('click', async () => {
+      const fileInput = document.getElementById('pan-upload');
+      if (!fileInput.files[0]) { alert('Choose a PAN registry file first.'); return; }
+      const form = new FormData();
+      form.set('action', 'upload');
+      form.set('pan_file', fileInput.files[0]);
+      try {
+        const response = await fetch('/pan-management', { method: 'POST', body: form });
+        if (!response.ok) throw new Error(await response.text());
+        await response.json();
+        fileInput.value = '';
+      } catch (error) { alert(error.message); }
+    });
+
+    function updateLiveSummary() {
+      const completed = [...liveRows.values()].filter((row) => row.status === 'complete');
+      const authorized = completed.filter((row) => row.is_allotted === true);
+      const declined = completed.filter((row) => row.is_allotted !== true);
+      document.getElementById('live-total').textContent = liveTotalCount;
+      document.getElementById('live-authorized').textContent = authorized.length;
+      document.getElementById('live-declined').textContent = declined.length;
+      document.getElementById('live-units').textContent = authorized.reduce((sum, row) => sum + (Number(row.units_allotted) || 0), 0).toLocaleString();
+    }
+
+    document.querySelectorAll('[data-live-filter]').forEach((button) => button.addEventListener('click', () => {
+      document.querySelectorAll('[data-live-filter]').forEach((item) => item.classList.remove('active'));
+      button.classList.add('active');
+      document.querySelectorAll('#live-results tr').forEach((row) => {
+        row.style.display = button.dataset.liveFilter === 'all' || row.dataset.status === button.dataset.liveFilter ? '' : 'none';
+      });
+    }));
+
+    document.getElementById('live-download')?.addEventListener('click', async () => {
+      const rows = [...liveRows.values()].sort((a, b) => a.index - b.index).map((row) => ({
+        pan: row.pan,
+        applicant_name: row.applicant_name || '',
+        is_allotted: row.is_allotted === true,
+        units_allotted: row.units_allotted === '-' ? 0 : (row.units_allotted || 0),
+        message: row.message || 'Checking registrar...',
+      }));
+      const response = await fetch('/export', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({results: rows}) });
+      const blob = await response.blob();
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = 'ipo-allotment-results.csv';
+      link.click();
+      URL.revokeObjectURL(link.href);
+    });
+
+    const filters = document.querySelectorAll('.filter');
+    filters.forEach((button) => button.addEventListener('click', () => {
+      filters.forEach((item) => item.classList.remove('active'));
+      button.classList.add('active');
+      document.querySelectorAll('#results-body tr').forEach((row) => {
+        row.style.display = button.dataset.filter === 'all' || row.dataset.status === button.dataset.filter ? '' : 'none';
+      });
+    }));
+
+    document.getElementById('download')?.addEventListener('click', async () => {
+      const rows = [...document.querySelectorAll('#results-body tr')].map((row) => {
+        const cells = row.querySelectorAll('td');
+        return { pan: cells[0].textContent.trim(), applicant_name: cells[1].textContent.trim() === '-' ? '' : cells[1].textContent.trim(), is_allotted: row.dataset.status === 'allotted', units_allotted: Number(cells[3].textContent), message: cells[4].textContent.trim() };
+      });
+      const response = await fetch('/export', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({results: rows}) });
+      const blob = await response.blob();
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = 'ipo-allotment-results.csv';
+      link.click();
+      URL.revokeObjectURL(link.href);
+    });
+  </script>
+</body>
+</html>
