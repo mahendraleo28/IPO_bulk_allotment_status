@@ -268,6 +268,7 @@
     let liveTotalCount = 0;
     let liveRenderFrame = 0;
     let currentIpoName = '';
+    let activeSource = null;
 
     function showCompletionModal() {
       const allottedRows = [...liveRows.values()].filter((row) => row.status === 'complete' && row.is_allotted === true);
@@ -421,6 +422,8 @@
       submitButton.disabled = true;
 submitButton.textContent = 'Scanning Protocol';
 
+      if (activeSource) activeSource.close();
+
       liveRows.clear();
       liveProcessedCount = 0;
       liveTotalCount = 0;
@@ -431,9 +434,11 @@ submitButton.textContent = 'Scanning Protocol';
       if (liveSummary) liveSummary.hidden = false;
 
       const source = new EventSource(`/stream?ipo_id=${encodeURIComponent(ipoId)}`);
+      activeSource = source;
       source.onmessage = (event) => {
         const payload = JSON.parse(event.data);
         if (payload.type === 'start') {
+          liveProcessedCount = 0;
           liveTotalCount = payload.total;
           liveRows.clear();
           payload.pans.forEach((pan, index) => {
@@ -471,6 +476,7 @@ submitButton.textContent = 'Scanning Protocol';
           if (subtitle) subtitle.textContent = `Arc Reactor Sync — ${completeCount} of ${total} targets scanned`;
         } else if (payload.type === 'done') {
           source.close();
+          if (activeSource === source) activeSource = null;
           showCompletionModal();
           submitButton.disabled = false;
           submitButton.textContent = 'Initiate Scan';
@@ -478,10 +484,20 @@ submitButton.textContent = 'Scanning Protocol';
           if (subtitle) subtitle.textContent = `Protocol scan complete — telemetry locked`;
         } else if (payload.type === 'error') {
           source.close();
+          if (activeSource === source) activeSource = null;
           submitButton.disabled = false;
           submitButton.textContent = 'Initiate Scan';
           alert(payload.message);
         }
+      };
+
+      source.onerror = () => {
+        source.close();
+        if (activeSource === source) activeSource = null;
+        submitButton.disabled = false;
+        submitButton.textContent = 'Initiate Scan';
+        const subtitle = document.querySelector('.toolbar p');
+        if (subtitle) subtitle.textContent = 'Protocol connection interrupted — scan stopped';
       };
     });
 
