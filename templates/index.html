@@ -88,6 +88,7 @@
     button.secondary { background: white; color: var(--ink); border: 1px solid var(--line); }
     .form-field { align-self: end; }
     .error { border-left: 4px solid var(--red); background: var(--red-soft); padding: 12px 14px; margin-bottom: 16px; font-size: 13px; }
+    .success { border-left: 4px solid #10b981; background: rgba(16,185,129,.12); color: #7cf2c3; padding: 12px 14px; margin-bottom: 16px; font-size: 13px; }
     .summary { display: grid; grid-template-columns: repeat(4, 1fr); border: 1px solid var(--line); background: white; margin-bottom: 18px; }
     [hidden] { display: none !important; }
     .metric { padding: 18px 20px; border-right: 1px solid var(--line); }
@@ -185,6 +186,7 @@
         </div>
       </section>
 
+      <div class="success" id="registry-success" hidden></div>
       {% if error %}<div class="error">{{ error }}</div>{% endif %}
 
       {% if results is not none %}
@@ -525,13 +527,17 @@ submitButton.textContent = 'Scanning Protocol';
     document.getElementById('upload-pans')?.addEventListener('click', async () => {
       const fileInput = document.getElementById('pan-upload');
       if (!fileInput.files[0]) { alert('Choose a PAN registry file first.'); return; }
+      const uploadedFileName = fileInput.files[0].name;
       const form = new FormData();
       form.set('action', 'upload');
       form.set('pan_file', fileInput.files[0]);
       try {
         const response = await fetch('/pan-management', { method: 'POST', body: form });
         if (!response.ok) throw new Error(await response.text());
-        await response.json();
+        const data = await response.json();
+        const notice = document.getElementById('registry-success');
+        notice.textContent = `Registry updated successfully: ${uploadedFileName} loaded ${data.pans.length} PAN ${data.pans.length === 1 ? 'entry' : 'entries'}.`;
+        notice.hidden = false;
         fileInput.value = '';
       } catch (error) { alert(error.message); }
     });
