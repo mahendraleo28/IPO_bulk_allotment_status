@@ -81,12 +81,7 @@ def load_ipo_list():
 
 
 def mask_name(name: str) -> str:
-    name = name.strip()
-    if not name:
-        return ""
-    if len(name) <= 6:
-        return name
-    return f"{name[:3]}{'*' * (len(name) - 6)}{name[-3:]}"
+    return name.strip()
 
 
 @app.route("/")
@@ -153,7 +148,7 @@ def check():
 
         visible_results = [result for result in results if not is_no_allotment_record(result.message)]
         masked_results = [
-            replace(result, pan=mask_pan(result.pan), applicant_name=mask_name(result.applicant_name))
+            replace(result, pan=mask_pan(result.pan), applicant_name=result.applicant_name.strip())
             for result in visible_results
         ]
         return render_template("index.html", results=masked_results, ipo_id=ipo_id, ipo_list=load_ipo_list())
@@ -192,7 +187,7 @@ def stream():
                                 "pan": mask_pan(pan),
                                 "is_allotted": status.is_allotted,
                                 "units_allotted": status.units_allotted,
-                                "applicant_name": mask_name(status.applicant_name),
+                                "applicant_name": status.applicant_name.strip(),
                                 "message": status.message,
                             })
                         except RegistrarClientError as error:
@@ -238,7 +233,7 @@ def export():
     for row in request.get_json(silent=True).get("results", []):
         writer.writerow([
             row.get("pan", ""),
-            mask_name(row.get("applicant_name", "")),
+            row.get("applicant_name", "").strip(),
             "Allotted" if row.get("is_allotted") else "Not Allotted",
             row.get("units_allotted", 0),
             row.get("message", ""),
