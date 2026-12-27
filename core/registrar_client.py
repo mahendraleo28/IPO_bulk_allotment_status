@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from abc import ABC, abstractmethod
 import base64
 import json
+import re
 import xml.etree.ElementTree as ElementTree
 
 @dataclass
@@ -38,6 +39,105 @@ class BaseRegistrarClient(ABC):
             RegistrarClientError: If network request fails or parsing fails.
         """
         pass
+
+
+class KFintechClient(BaseRegistrarClient):
+    """Client to discover and query IPO allotments from KFintech."""
+
+    def __init__(self):
+        self._root_url = "https://ipostatus.kfintech.com"
+        self._api_url = "https://0uz601ms56.execute-api.ap-south-1.amazonaws.com/prod/api/query"
+        self._session = requests.Session()
+        self._user_agent = (
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+            "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+        )
+
+    def get_headers(self) -> Dict[str, str]:
+        return {
+            "User-Agent": self._user_agent,
+            "Accept": "application/json,text/plain,*/*",
+            "Referer": f"{self._root_url}/",
+        }
+
+    def fetch_ipo_list(self) -> list:
+        page = self._session.get(self._root_url + "/", headers=self.get_headers(), timeout=15)
+        page.raise_for_status()
+
+        bundle_match = re.search(r'<script[^>]+src="([^"]*?/static/js/main\.[^"]+\.js)"', page.text)
+        if not bundle_match:
+            return []
+
+        bundle_path = bundle_match.group(1)
+        bundle_url = bundle_path if bundle_path.startswith("http") else self._root_url + bundle_path
+        bundle = self._session.get(bundle_url, headers=self.get_headers(), timeout=15)
+        bundle.raise_for_status()
+
+        array_match = re.search(r"JSON\.parse\('(\[\{.*?\}\])'\)", bundle.text)
+        if not array_match:
+            return []
+
+        try:
+            ipo_array = json.loads(array_match.group(1))
+        except (json.JSONDecodeError, IndexError):
+            return []
+
+        ipos = []
+        for ipo in ipo_array:
+            client_id = str(ipo.get("clientId", "")).strip()
+            name = str(ipo.get("name", "")).strip()
+            if client_id and name:
+                ipos.append({"id": client_id, "name": name, "source": "kfintech", "value": f"kfintech:{client_id}"})
+        return ipos
+
+    def fetch_allotment_status(self, client_id: str, pan: str) -> AllotmentStatus:
+        try:
+            response = self._session.get(
+                self._api_url,
+                params={"type": "pan"},
+                headers={**self.get_headers(), "reqparam": pan, "client_id": str(client_id)},
+                timeout=15,
+            )
+            if response.status_code == 404:
+                return AllotmentStatus(pan=pan, is_allotted=False, units_allotted=0, message="No allotment record found.")
+            response.raise_for_status()
+
+            payload = response.json()
+            if isinstance(payload, list):
+                records = payload
+            elif isinstance(payload, dict):
+                records = payload.get("data") or payload.get("records") or payload.get("result") or payload.get("Results")
+                if records is None:
+                    records = [payload]
+                elif not isinstance(records, list):
+                    records = [records]
+            else:
+                records = []
+
+            if not records:
+                return AllotmentStatus(pan=pan, is_allotted=False, units_allotted=0, message="No allotment record found.")
+
+            record = records[0]
+            if not isinstance(record, dict):
+                return AllotmentStatus(pan=pan, is_allotted=False, units_allotted=0, message="No allotment record found.")
+
+            allotted_text = str(record.get("All_Shares", record.get("allShares", record.get("Allotted_Shares", "0")))).replace(",", "").strip()
+            try:
+                allotted = int(float(allotted_text or "0"))
+            except ValueError:
+                allotted = 0
+
+            name = str(record.get("Name", record.get("name", ""))).strip()
+            return AllotmentStatus(
+                pan=pan,
+                is_allotted=allotted > 0,
+                units_allotted=allotted,
+                message="Status successfully fetched.",
+                applicant_name=name,
+            )
+        except requests.RequestException as error:
+            raise RegistrarClientError(f"Network error while fetching for PAN {pan}: {error}")
+
 
 class LinkIntimeClient(BaseRegistrarClient):
     """Client to interact with Link Intime registrar to fetch IPO status."""

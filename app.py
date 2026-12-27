@@ -11,7 +11,7 @@ from flask import Flask, Response, render_template, request
 from werkzeug.security import check_password_hash, generate_password_hash
 from dataclasses import replace
 
-from core.registrar_client import AllotmentStatus, LinkIntimeClient, RegistrarClientError
+from core.registrar_client import AllotmentStatus, KFintechClient, LinkIntimeClient, RegistrarClientError
 from utils.file_parser import FileParsingError, parse_pan_list
 
 app = Flask(__name__)
@@ -74,10 +74,42 @@ def mask_pan(pan: str) -> str:
 
 
 def load_ipo_list():
+    ipos = []
+    seen = set()
+
     try:
-        return LinkIntimeClient().fetch_ipo_list()
+        for ipo in LinkIntimeClient().fetch_ipo_list():
+            ipo_id = str(ipo["id"])
+            key = ("linkintime", ipo_id)
+            if key not in seen:
+                seen.add(key)
+                ipos.append({**ipo, "source": "linkintime", "value": f"linkintime:{ipo_id}"})
     except Exception:
-        return []
+        pass
+
+    try:
+        for ipo in KFintechClient().fetch_ipo_list():
+            ipo_id = str(ipo["id"])
+            key = ("kfintech", ipo_id)
+            if key not in seen:
+                seen.add(key)
+                ipos.append(ipo)
+    except Exception:
+        pass
+
+    return ipos
+
+
+def parse_ipo_selection(selection: str):
+    if ":" in selection:
+        source, ipo_id = selection.split(":", 1)
+        return source, ipo_id
+    return "linkintime", selection
+
+
+def get_registrar_client(selection: str):
+    source, _ = parse_ipo_selection(selection)
+    return KFintechClient() if source == "kfintech" else LinkIntimeClient()
 
 
 def mask_name(name: str) -> str:
@@ -87,7 +119,7 @@ def mask_name(name: str) -> str:
 @app.route("/")
 def index():
     try:
-        ipo_list = LinkIntimeClient().fetch_ipo_list()
+        ipo_list = load_ipo_list()
         return render_template("index.html", results=None, ipo_list=ipo_list)
     except Exception:
         return render_template("index.html", results=None, ipo_list=[], error="Unable to load the IPO list.")
@@ -132,12 +164,13 @@ def check():
 
     try:
         pans = parse_pan_list(str(PAN_FILE))
-        client = LinkIntimeClient()
+        source, registrar_ipo_id = parse_ipo_selection(ipo_id)
+        client = KFintechClient() if source == "kfintech" else LinkIntimeClient()
         results = []
 
         for pan in pans:
             try:
-                results.append(client.fetch_allotment_status(ipo_id, pan))
+                results.append(client.fetch_allotment_status(registrar_ipo_id, pan))
             except RegistrarClientError as error:
                 results.append(AllotmentStatus(
                     pan=pan,
@@ -146,7 +179,7 @@ def check():
                     message=f"Error: {error}",
                 ))
 
-        visible_results = [result for result in results if not is_no_allotment_record(result.message)]
+        visible_results = results
         masked_results = [
             replace(result, pan=mask_pan(result.pan), applicant_name=result.applicant_name.strip())
             for result in visible_results
@@ -172,14 +205,23 @@ def stream():
             def process_pans():
                 try:
                     event_queue.put({"type": "start", "total": len(pans), "ipo_id": ipo_id, "pans": [mask_pan(pan) for pan in pans]})
-                    client = LinkIntimeClient()
+                    _, worker_ipo_id = parse_ipo_selection(ipo_id)
+                    client = get_registrar_client(ipo_id)
 
                     for index, pan in enumerate(pans):
                         event_queue.put({"type": "checking", "index": index, "pan": mask_pan(pan)})
                         try:
-                            status = client.fetch_allotment_status(ipo_id, pan)
+                            status = client.fetch_allotment_status(worker_ipo_id, pan)
                             if is_no_allotment_record(status.message):
-                                event_queue.put({"type": "skip", "index": index})
+                                event_queue.put({
+                                    "type": "skip",
+                                    "index": index,
+                                    "pan": mask_pan(pan),
+                                    "applicant_name": "",
+                                    "units_allotted": 0,
+                                    "is_allotted": False,
+                                    "message": NO_ALLOTMENT_MESSAGE,
+                                })
                                 continue
                             event_queue.put({
                                 "type": "result",

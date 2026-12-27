@@ -41,7 +41,8 @@
     .pan { color: #b9f5ff; }
     .pending-row { background: rgba(0,229,255,.025) !important; }
     .checking-row { background: rgba(246,201,76,.10) !important; box-shadow: inset 4px 0 0 #f6c94c; }
-    .live-row.status-allotted { background: rgba(16,185,129,.12) !important; box-shadow: inset 4px 0 0 #10b981; }
+    .live-row.status-allotted { background: rgba(16,185,129,.14) !important; box-shadow: inset 4px 0 0 #10b981, 0 0 18px rgba(16,185,129,.22); animation: allotted-glow 1.8s ease-in-out infinite; }
+    @keyframes allotted-glow { 50% { background: rgba(16,185,129,.24) !important; box-shadow: inset 4px 0 0 #10b981, 0 0 26px rgba(16,185,129,.48); } }
     .live-row.status-not { background: rgba(239,68,68,.12) !important; box-shadow: inset 4px 0 0 #ef4444; }
     .badge { border-radius: 2px; font-family: "Orbitron", sans-serif; letter-spacing: .04em; }
     .allotted { background: rgba(16,185,129,.16) !important; color: #7cf2c3 !important; border: 1px solid rgba(16,185,129,.45); box-shadow: 0 0 14px rgba(16,185,129,.10); }
@@ -120,7 +121,7 @@
     .checking-row { background: #fbf7ed; }
     .pending-row { background: white; }
     .checking-row td { animation: checking-pulse-cell 1.2s ease-in-out infinite; }
-    .live-row.status-allotted { background: var(--green-soft); box-shadow: inset 4px 0 0 var(--green); }
+    .live-row.status-allotted { background: rgba(16,185,129,.14) !important; box-shadow: inset 4px 0 0 #10b981, 0 0 18px rgba(16,185,129,.22); animation: allotted-glow 1.8s ease-in-out infinite; }
     .live-row.status-not { background: var(--red-soft); box-shadow: inset 4px 0 0 var(--red); }
     .status-changing { animation: status-change .28s ease-out; }
     @keyframes checking-pulse-cell { 0%, 100% { opacity: .72; } 50% { opacity: 1; } }
@@ -133,8 +134,10 @@
     .completion-hero { position: relative; text-align: center; padding: 30px 24px 22px; border-bottom: 1px solid rgba(246,201,76,.18); background: radial-gradient(circle at 50% 0, rgba(246,201,76,.12), transparent 58%); }
     .completion-mark { width: 64px; height: 64px; margin: 0 auto 16px; display: grid; place-items: center; border-radius: 50%; background: radial-gradient(circle, #dfffe9 0 21%, #10b981 23% 33%, rgba(16,185,129,.14) 34% 55%, transparent 56%); color: #062817; border: 1px solid #6ff2b8; box-shadow: 0 0 22px rgba(16,185,129,.38), inset 0 0 16px rgba(16,185,129,.22); font-size: 24px; }
     .completion-hero h3 { margin: 0 0 6px; font-family: "Orbitron", sans-serif; font-size: 26px; color: #fff4bd; text-transform: uppercase; letter-spacing: .04em; }
-    .completion-ipo { margin: 0; color: #cfb766; font-family: "JetBrains Mono", monospace; font-size: 12px; }
-    .completion-total { margin: 18px 0 4px; font-family: "Orbitron", sans-serif; font-size: 56px; line-height: 1; color: #f8d36a; text-shadow: 0 0 22px rgba(246,201,76,.28); }
+    .completion-ipo { margin: 8px 0 16px; max-width: 520px; color: #fff4bd; font-family: "Orbitron", sans-serif; font-size: clamp(20px, 3vw, 32px); line-height: 1.25; overflow-wrap: anywhere; }
+    .completion-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 8px; }
+    .completion-metric { min-height: 96px; display: flex; flex-direction: column; justify-content: center; border: 1px solid rgba(246,201,76,.18); background: rgba(246,201,76,.055); }
+    .completion-total { margin: 0; font-family: "Orbitron", sans-serif; font-size: clamp(38px, 7vw, 64px); line-height: 1; color: #f8d36a; text-shadow: 0 0 22px rgba(246,201,76,.28); }
     .completion-caption { margin: 8px 0 0; color: #9e9b91; font-family: "Rajdhani", sans-serif; text-transform: uppercase; letter-spacing: .08em; font-size: 12px; }
     .completion-list { margin: 18px 20px; border: 1px solid rgba(246,201,76,.18); background: rgba(5,6,8,.58); }
     .completion-list-row { min-height: 48px; display: grid; grid-template-columns: 28px 1fr auto; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid rgba(246,201,76,.12); font-family: "JetBrains Mono", monospace; font-size: 12px; color: #dddcd7; }
@@ -143,6 +146,12 @@
     .completion-more { color: var(--muted); text-align: center; padding: 12px; font-size: 12px; }
     .completion-actions { padding: 0 20px 20px; }
     .completion-actions button { width: 100%; border-color: #ef3d43 !important; color: #ffb0a8 !important; background: rgba(239,61,67,.08) !important; box-shadow: inset 0 0 18px rgba(239,61,67,.08), 0 0 18px rgba(239,61,67,.08); }
+    .upload-backdrop { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 20px; background: rgba(2,4,8,.72); opacity: 0; visibility: hidden; transition: opacity .25s ease, visibility .25s ease; }
+    .upload-backdrop.open { opacity: 1; visibility: visible; }
+    .upload-modal { width: min(480px, 100%); padding: 28px; text-align: center; border: 1px solid rgba(16,185,129,.55); background: #10151a; clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px); box-shadow: 0 20px 70px rgba(0,0,0,.55), 0 0 30px rgba(16,185,129,.12); }
+    .upload-mark { width: 72px; height: 72px; margin: 0 auto 14px; display: grid; place-items: center; border: 2px solid #10b981; border-radius: 50%; color: #7cf2c3; font-size: 38px; box-shadow: 0 0 24px rgba(16,185,129,.20); }
+    .upload-modal h3 { margin: 0 0 8px; color: #effff9; font-family: "Orbitron", sans-serif; font-size: 24px; }
+    .upload-modal p { margin: 0 0 18px; color: #9dc7b7; font-family: "JetBrains Mono", monospace; }
     @media (prefers-reduced-motion: reduce) {
       .completion-backdrop, .completion-modal { transition: none; }
       .live-row, .live-row td, .status-changing { animation: none !important; transition: none !important; }
@@ -171,16 +180,16 @@
       <div class="toolbar">
         <div><h2>Allocation Protocol</h2><p>{% if ipo_id %}Target Protocol Armed{% else %}Built by Mahendra | MAGNIFICO Scanner{% endif %}</p></div>
         <form class="check-form" id="check-form" action="/check" method="post">
-          <label>Select Target Protocol (IPO)<select name="ipo_id" required><option value="">Choose target</option>{% for ipo in ipo_list %}<option value="{{ ipo.id }}" {% if ipo_id == ipo.id %}selected{% endif %}>{{ ipo.name }}</option>{% endfor %}</select></label>
+          <label>Select Target Protocol (IPO)<select name="ipo_id" required><option value="">Choose target</option>{% for ipo in ipo_list %}<option value="{{ ipo.value }}" {% if ipo_id == ipo.value %}selected{% endif %}>{{ ipo.name }}</option>{% endfor %}</select></label>
           <div class="form-field"><button type="submit">Initiate Scan</button></div>
         </form>
       </div>
 
       <section class="roster-panel">
-        <label>Operative Register<input type="text" id="quick-pan" maxlength="10" placeholder="ENTER IDENT CODE"></label>
+        <label>PAN Card Register<input type="text" id="quick-pan" maxlength="10" placeholder="ENTER PAN CARD NUMBER"></label>
         <div class="roster-actions">
-          <button type="button" id="add-pan">Add Operative</button>
-          <button type="button" id="remove-pan">Remove Operative</button>
+          <button type="button" id="add-pan">Add PAN Card</button>
+          <button type="button" id="remove-pan">Remove PAN Card</button>
           <input type="file" id="pan-upload" accept=".csv,.xls,.xlsx">
           <button type="button" id="upload-pans">Upload Registry</button>
         </div>
@@ -191,20 +200,23 @@
 
       {% if results is not none %}
         {% set allotted_count = results | selectattr('is_allotted') | list | length %}
-        {% set error_count = results | selectattr('message', 'in', '') | list | length %}
+        {% set not_applied_count = results | selectattr('message', 'equalto', 'No allotment record found.') | list | length %}
+        {% set declined_count = results | rejectattr('is_allotted') | rejectattr('message', 'equalto', 'No allotment record found.') | list | length %}
         <section class="summary">
-          <div class="metric"><span>Total Operatives</span><strong>{{ results | length }}</strong></div>
-          <div class="metric"><span>Authorized</span><strong>{{ allotted_count }}</strong></div>
-          <div class="metric"><span>Declined</span><strong>{{ results | length - allotted_count }}</strong></div>
-          <div class="metric"><span>Total Units Allocated</span><strong>{{ results | sum(attribute='units_allotted') }}</strong></div>
+          <div class="metric"><span>Total Accounts</span><strong>{{ results | length }}</strong></div>
+          <div class="metric"><span>Allocated Accounts</span><strong>{{ allotted_count }}</strong></div>
+          <div class="metric"><span>Declined Accounts</span><strong>{{ declined_count }}</strong></div>
+          <div class="metric"><span>Not Applied</span><strong>{{ not_applied_count }}</strong></div>
+          <div class="metric"><span>Total Shares Allocated</span><strong>{{ results | sum(attribute='units_allotted') }}</strong></div>
         </section>
 
         <section class="report">
           <div class="report-head">
             <div class="filters">
               <button class="filter active" type="button" data-filter="all">All Signatures</button>
-              <button class="filter" type="button" data-filter="allotted">Authorized</button>
-              <button class="filter" type="button" data-filter="not">Declined</button>
+              <button class="filter" type="button" data-filter="allotted">Allocated Accounts</button>
+              <button class="filter" type="button" data-filter="not">Declined Accounts</button>
+              <button class="filter" type="button" data-filter="not-applied">Not Applied</button>
             </div>
             <button class="secondary" type="button" id="download">Download Telemetry Report</button>
           </div>
@@ -213,10 +225,10 @@
               <thead><tr><th>IDENT CODE</th><th>OPERATIVE</th><th>PROTOCOL STATUS</th><th>ALLOCATED UNITS</th><th>TELEMETRY LOG</th></tr></thead>
               <tbody id="results-body">
               {% for result in results %}
-                <tr data-status="{{ 'allotted' if result.is_allotted else 'not' }}">
+                <tr data-status="{{ 'allotted' if result.is_allotted else ('not-applied' if result.message == 'No allotment record found.' else 'not') }}">
                   <td class="pan">{{ result.pan }}</td>
                   <td>{{ result.applicant_name or '-' }}</td>
-                  <td><span class="badge {{ 'allotted' if result.is_allotted else ('error-status' if result.message.startswith('Error') else 'not-allotted') }}">{{ 'AUTHORIZED' if result.is_allotted else ('ERROR' if result.message.startswith('Error') else 'DECLINED') }}</span></td>
+                  <td><span class="badge {{ 'allotted' if result.is_allotted else ('error-status' if result.message.startswith('Error') else ('amber-soft' if result.message == 'No allotment record found.' else 'not-allotted')) }}">{{ 'AUTHORIZED' if result.is_allotted else ('ERROR' if result.message.startswith('Error') else ('NOT APPLIED' if result.message == 'No allotment record found.' else 'DECLINED')) }}</span></td>
                   <td>{{ result.units_allotted }}</td>
                   <td>{{ result.message }}</td>
                 </tr>
@@ -227,17 +239,19 @@
         </section>
       {% else %}
         <section class="summary" id="live-summary" hidden>
-          <div class="metric"><span>Total Operatives</span><strong id="live-total">0</strong></div>
-          <div class="metric"><span>Authorized</span><strong id="live-authorized">0</strong></div>
-          <div class="metric"><span>Declined</span><strong id="live-declined">0</strong></div>
-          <div class="metric"><span>Total Units Allocated</span><strong id="live-units">0</strong></div>
+          <div class="metric"><span>Total Accounts</span><strong id="live-total">0</strong></div>
+          <div class="metric"><span>Allocated Accounts</span><strong id="live-authorized">0</strong></div>
+          <div class="metric"><span>Declined Accounts</span><strong id="live-declined">0</strong></div>
+          <div class="metric"><span>Not Applied</span><strong id="live-not-applied">0</strong></div>
+          <div class="metric"><span>Total Shares Allocated</span><strong id="live-units">0</strong></div>
         </section>
         <section class="report" id="live-report" hidden>
           <div class="report-head">
             <div class="filters">
               <button class="filter active" type="button" data-live-filter="all">All Signatures</button>
-              <button class="filter" type="button" data-live-filter="allotted">Authorized</button>
-              <button class="filter" type="button" data-live-filter="not">Declined</button>
+              <button class="filter" type="button" data-live-filter="allotted">Allocated Accounts</button>
+              <button class="filter" type="button" data-live-filter="not">Declined Accounts</button>
+              <button class="filter" type="button" data-live-filter="not-applied">Not Applied</button>
             </div>
             <button class="secondary" type="button" id="live-download">Download Telemetry Report</button>
           </div>
@@ -250,14 +264,31 @@
     </main>
   </div>
 
+  <div class="upload-backdrop" id="upload-backdrop" aria-hidden="true">
+    <section class="upload-modal" role="dialog" aria-modal="true" aria-labelledby="upload-title">
+      <div class="upload-mark" aria-hidden="true">✓</div>
+      <h3 id="upload-title">Registry Updated</h3>
+      <p id="upload-message">PAN cards uploaded successfully.</p>
+      <button type="button" id="upload-close">Continue</button>
+    </section>
+  </div>
+
   <div class="completion-backdrop" id="completion-backdrop" aria-hidden="true">
     <section class="completion-modal" role="dialog" aria-modal="true" aria-labelledby="completion-title">
       <div class="completion-hero">
         <div class="completion-mark" aria-hidden="true">✓</div>
         <h3 id="completion-title">Allocation Complete</h3>
         <p class="completion-ipo" id="completion-ipo"></p>
-        <div class="completion-total" id="completion-total">0</div>
-        <p class="completion-caption"><span id="completion-count">0 authorized accounts</span> protocol complete</p>
+        <div class="completion-metrics">
+          <div class="completion-metric">
+            <div class="completion-total" id="completion-total">0</div>
+            <p class="completion-caption">Shares Allocated</p>
+          </div>
+          <div class="completion-metric">
+            <div class="completion-total" id="completion-accounts">0</div>
+            <p class="completion-caption">Accounts Allocated</p>
+          </div>
+        </div>
       </div>
       <div class="completion-list" id="completion-list"></div>
       <div class="completion-actions"><button type="button" id="completion-close">Protocol Complete</button></div>
@@ -278,7 +309,7 @@
 
       document.getElementById('completion-ipo').textContent = currentIpoName;
       document.getElementById('completion-total').textContent = totalShares.toLocaleString();
-      document.getElementById('completion-count').textContent = `${allottedRows.length} authorized account${allottedRows.length === 1 ? '' : 's'} protocol complete`;
+      document.getElementById('completion-accounts').textContent = allottedRows.length.toLocaleString();
 
       const preview = allottedRows.slice(0, 5);
       document.getElementById('completion-list').innerHTML = preview.length
@@ -304,16 +335,31 @@
     }
 
     document.getElementById('completion-close')?.addEventListener('click', closeCompletionModal);
+
+    function closeUploadModal() {
+      const backdrop = document.getElementById('upload-backdrop');
+      backdrop.classList.remove('open');
+      backdrop.setAttribute('aria-hidden', 'true');
+    }
+
+    document.getElementById('upload-close')?.addEventListener('click', closeUploadModal);
+    document.getElementById('upload-backdrop')?.addEventListener('click', (event) => {
+      if (event.target.id === 'upload-backdrop') closeUploadModal();
+    });
     document.getElementById('completion-backdrop')?.addEventListener('click', (event) => {
       if (event.target.id === 'completion-backdrop') closeCompletionModal();
     });
     document.addEventListener('keydown', (event) => {
-      if (event.key === 'Escape') closeCompletionModal();
+      if (event.key === 'Escape') {
+        closeCompletionModal();
+        closeUploadModal();
+      }
     });
 
     function liveBadge(row) {
       if (row.status === 'pending') return '<span class="badge">STANDBY</span>';
       if (row.status === 'checking') return '<span class="badge amber-soft"><span class="arc-spinner"></span> SCANNING...</span>';
+      if (row.status === 'not-applied') return '<span class="badge amber-soft">NOT APPLIED</span>';
       if (row.is_allotted) return '<span class="badge allotted">AUTHORIZED</span>';
       if (row.message?.startsWith('Error')) return '<span class="badge error-status">Error</span>';
       return '<span class="badge not-allotted">DECLINED</span>';
@@ -348,13 +394,20 @@
     }
 
     function renderLiveRowsNow() {
+      const stage = (row) => {
+        if (row.status === 'checking') return 0;
+        if (row.status === 'complete' && row.is_allotted) return 1;
+        if (row.status === 'complete') return 2;
+        if (row.status === 'not-applied') return 3;
+        return 4;
+      };
       const sorted = [...liveRows.values()].sort((a, b) => {
-        if (a.status === 'checking' && b.status !== 'checking') return -1;
-        if (a.status !== 'checking' && b.status === 'checking') return 1;
-        if (a.status === 'complete' && b.status === 'complete' && a.is_allotted !== b.is_allotted) {
-          return a.is_allotted ? -1 : 1;
+        const stageDifference = stage(a) - stage(b);
+        if (stageDifference !== 0) return stageDifference;
+        if (a.status === 'complete' || b.status === 'complete') {
+          return b.index - a.index;
         }
-        return a.index - b.index;
+        return b.index - a.index;
       });
 
       const tbody = document.getElementById('live-results');
@@ -377,10 +430,10 @@
           tbody.insertBefore(element, tbody.children[visualIndex] || null);
         }
 
-        const status = row.status === 'pending' ? 'pending' : row.status === 'checking' ? 'checking' : row.is_allotted ? 'allotted' : 'not';
+        const status = row.status === 'pending' ? 'pending' : row.status === 'checking' ? 'checking' : row.status === 'not-applied' ? 'not-applied' : row.is_allotted ? 'allotted' : 'not';
         const oldStatus = element.dataset.status;
         element.dataset.status = status;
-        element.className = `live-row ${status === 'pending' ? 'pending-row' : status === 'checking' ? 'checking-row' : status === 'allotted' ? 'status-allotted' : 'status-not'}`;
+        element.className = `live-row ${status === 'pending' ? 'pending-row' : status === 'checking' ? 'checking-row' : status === 'not-applied' ? 'pending-row' : status === 'allotted' ? 'status-allotted' : 'status-not'}`;
 
         element.children[0].textContent = row.pan;
         element.children[1].textContent = row.applicant_name || '-';
@@ -462,7 +515,8 @@ submitButton.textContent = 'Scanning Protocol';
           liveRows.delete(-1);
           renderLiveRows();
         } else if (payload.type === 'skip') {
-          liveRows.delete(payload.index);
+          liveRows.set(payload.index, { ...payload, status: 'not-applied' });
+          updateLiveSummary();
           liveProcessedCount += 1;
           renderLiveRows();
           const subtitle = document.querySelector('.toolbar p');
@@ -535,9 +589,10 @@ submitButton.textContent = 'Scanning Protocol';
         const response = await fetch('/pan-management', { method: 'POST', body: form });
         if (!response.ok) throw new Error(await response.text());
         const data = await response.json();
-        const notice = document.getElementById('registry-success');
-        notice.textContent = `Registry updated successfully: ${uploadedFileName} loaded ${data.pans.length} PAN ${data.pans.length === 1 ? 'entry' : 'entries'}.`;
-        notice.hidden = false;
+        document.getElementById('upload-message').textContent = `${uploadedFileName} uploaded successfully. ${data.pans.length} PAN ${data.pans.length === 1 ? 'card' : 'cards'} loaded.`;
+        const uploadBackdrop = document.getElementById('upload-backdrop');
+        uploadBackdrop.setAttribute('aria-hidden', 'false');
+        uploadBackdrop.classList.add('open');
         fileInput.value = '';
       } catch (error) { alert(error.message); }
     });
@@ -545,10 +600,12 @@ submitButton.textContent = 'Scanning Protocol';
     function updateLiveSummary() {
       const completed = [...liveRows.values()].filter((row) => row.status === 'complete');
       const authorized = completed.filter((row) => row.is_allotted === true);
-      const declined = completed.filter((row) => row.is_allotted !== true);
+      const declined = completed.filter((row) => row.is_allotted !== true && row.status !== 'not-applied' && row.message !== 'No allotment record found.');
+      const notApplied = [...liveRows.values()].filter((row) => row.status === 'not-applied');
       document.getElementById('live-total').textContent = liveTotalCount;
       document.getElementById('live-authorized').textContent = authorized.length;
       document.getElementById('live-declined').textContent = declined.length;
+      document.getElementById('live-not-applied').textContent = notApplied.length;
       document.getElementById('live-units').textContent = authorized.reduce((sum, row) => sum + (Number(row.units_allotted) || 0), 0).toLocaleString();
     }
 
