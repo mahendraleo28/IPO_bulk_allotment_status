@@ -160,6 +160,120 @@
     .roster-actions { display: flex; gap: 8px; }
     .roster-panel input[type="text"] { width: 210px; }
     .roster-panel input[type="file"] { width: 220px; height: 42px; border: 1px solid var(--hud-line); background: #07111d; color: #9dc7cf; }
+
+    @media (max-width: 900px) {
+      .header-inner, main { width: min(100% - 24px, 1180px); }
+      header { height: 64px !important; }
+      .brand h1 { font-size: 22px; }
+      .brand span { max-width: 190px; font-size: 10px; line-height: 1.25; }
+      main { padding: 22px 0 calc(32px + env(safe-area-inset-bottom)); }
+      .toolbar { margin-bottom: 16px; gap: 14px; }
+      .toolbar h2 { font-size: clamp(26px, 7vw, 34px); }
+      .check-form { grid-template-columns: 1fr auto; }
+      .roster-panel { grid-template-columns: 1fr; }
+      .roster-panel input[type="text"] { width: 100%; }
+      .roster-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; }
+      .roster-panel input[type="file"] { width: 100%; grid-column: 1 / -1; }
+      .roster-actions button { width: 100%; }
+      .report-head { align-items: stretch; flex-direction: column; gap: 10px; }
+      .filters { width: 100%; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+      .filters::-webkit-scrollbar { display: none; }
+      .filter { flex: 0 0 auto; white-space: nowrap; }
+      .report-head > .secondary { width: 100%; }
+      .summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .metric { min-width: 0; padding: 14px; }
+      .metric strong { font-size: 22px; }
+      .metric:last-child { grid-column: 1 / -1; border-right: 0; border-top: 1px solid var(--line); }
+    }
+
+    @media (max-width: 680px) {
+      .header-inner { align-items: center; }
+      .brand { gap: 8px; }
+      .brand h1 { font-size: 18px; }
+      .brand span { max-width: 155px; font-size: 8px; }
+      .toolbar p { font-size: 11px; line-height: 1.5; }
+      .check-form { grid-template-columns: 1fr; padding: 10px; }
+      .check-form button { width: 100%; }
+      input[type="text"], input[type="file"], select, button { min-height: 44px; }
+      .roster-panel { padding: 10px; }
+      .roster-actions { grid-template-columns: 1fr 1fr; }
+      .roster-actions button { padding: 0 8px; font-size: 11px; }
+      .summary { border-left: 0; border-right: 0; }
+      .metric { border-right: 1px solid var(--line); }
+      .metric:nth-child(2) { border-right: 0; }
+      .metric:nth-child(4) { border-right: 0; }
+      .metric:last-child { border-top: 1px solid var(--line); }
+      .table-wrap { overflow: visible; padding: 10px; }
+      .report table, .report table tbody { display: block; width: 100%; }
+      .report table thead { display: none; }
+      .report table tbody tr {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        width: 100%;
+        min-height: 0;
+        margin-bottom: 10px;
+        border: 1px solid rgba(246,201,76,.20);
+        background: rgba(5,12,22,.58);
+      }
+      .report table tbody tr:last-child { margin-bottom: 0; }
+      .report table td,
+      .report table td:nth-child(n) {
+        width: 100% !important;
+        height: auto;
+        min-height: 52px;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: flex-start;
+        padding: 9px 10px;
+        border-bottom: 1px solid rgba(246,201,76,.10) !important;
+        white-space: normal;
+        overflow-wrap: anywhere;
+        text-overflow: clip;
+      }
+      .report table td::before {
+        content: attr(data-label);
+        display: block;
+        margin-bottom: 5px;
+        color: #76a0aa;
+        font-family: "Rajdhani", sans-serif;
+        font-size: 9px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: .08em;
+      }
+      .report table td:nth-child(5) { grid-column: 1 / -1; border-bottom: 0 !important; }
+      .completion-backdrop { padding: 10px; align-items: center; }
+      .completion-modal { max-height: calc(100vh - 20px); overflow-y: auto; }
+      .completion-hero { padding: 22px 14px 16px; }
+      .completion-mark { width: 56px; height: 56px; }
+      .completion-hero h3 { font-size: 20px; }
+      .completion-ipo { font-size: 18px; }
+      .completion-metrics { gap: 8px; }
+      .completion-metric { min-height: 82px; }
+      .completion-total { font-size: 38px; }
+      .completion-list { margin: 12px 10px; }
+      .completion-list-row { grid-template-columns: 22px 1fr auto; padding: 8px; font-size: 10px; }
+      .completion-actions { padding: 0 10px 10px; }
+      .upload-backdrop { padding: 12px; }
+      .upload-modal { padding: 22px 16px; }
+    }
+
+    @media (max-width: 420px) {
+      .brand span { display: none; }
+      main, .header-inner { width: calc(100% - 20px); }
+      .summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .metric span { font-size: 10px; }
+      .metric strong { font-size: 20px; }
+      .roster-actions { grid-template-columns: 1fr; }
+      .roster-actions button { grid-column: 1; }
+      .roster-panel input[type="file"] { grid-column: 1; }
+      .report table tbody tr { grid-template-columns: 1fr; }
+      .report table td:nth-child(5) { grid-column: 1; }
+      .completion-metrics { grid-template-columns: 1fr 1fr; }
+      .completion-caption { font-size: 9px; }
+    }
+
     @media (max-width: 900px) {
       .roster-panel { grid-template-columns: 1fr; }
       .roster-actions { flex-wrap: wrap; }
@@ -226,11 +340,11 @@
               <tbody id="results-body">
               {% for result in results %}
                 <tr data-status="{{ 'allotted' if result.is_allotted else ('not-applied' if result.message == 'No allotment record found.' else 'not') }}">
-                  <td class="pan">{{ result.pan }}</td>
-                  <td>{{ result.applicant_name or '-' }}</td>
-                  <td><span class="badge {{ 'allotted' if result.is_allotted else ('error-status' if result.message.startswith('Error') else ('amber-soft' if result.message == 'No allotment record found.' else 'not-allotted')) }}">{{ 'AUTHORIZED' if result.is_allotted else ('ERROR' if result.message.startswith('Error') else ('NOT APPLIED' if result.message == 'No allotment record found.' else 'DECLINED')) }}</span></td>
-                  <td>{{ result.units_allotted }}</td>
-                  <td>{{ result.message }}</td>
+                  <td class="pan" data-label="Ident Code">{{ result.pan }}</td>
+                  <td data-label="Operative">{{ result.applicant_name or '-' }}</td>
+                  <td data-label="Status"><span class="badge {{ 'allotted' if result.is_allotted else ('error-status' if result.message.startswith('Error') else ('amber-soft' if result.message == 'No allotment record found.' else 'not-allotted')) }}">{{ 'AUTHORIZED' if result.is_allotted else ('ERROR' if result.message.startswith('Error') else ('NOT APPLIED' if result.message == 'No allotment record found.' else 'DECLINED')) }}</span></td>
+                  <td data-label="Allocated Units">{{ result.units_allotted }}</td>
+                  <td data-label="Telemetry Log">{{ result.message }}</td>
                 </tr>
               {% endfor %}
               </tbody>
@@ -426,7 +540,7 @@
           element = document.createElement('tr');
           element.dataset.index = row.index;
           element.className = 'live-row';
-          element.innerHTML = '<td class="pan"></td><td></td><td></td><td></td><td></td>';
+          element.innerHTML = '<td class="pan" data-label="Ident Code"></td><td data-label="Operative"></td><td data-label="Status"></td><td data-label="Allocated Units"></td><td data-label="Telemetry Log"></td>';
           tbody.insertBefore(element, tbody.children[visualIndex] || null);
         }
 
